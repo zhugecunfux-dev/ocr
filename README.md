@@ -1,19 +1,21 @@
-# PDF to Word Converter using DeepSeek OCR
+# PDF to Word Converter using DeepSeek-OCR
 
-A simple Python tool to convert scanned PDF files into editable Word documents using DeepSeek's OCR API.
+A Python tool to convert scanned PDF files into editable Word documents using the official [DeepSeek-OCR](https://github.com/deepseek-ai/DeepSeek-OCR) model.
 
 ## Features
 
-- Convert scanned PDFs to Word documents
-- Uses DeepSeek's vision model for accurate text recognition
-- Preserves document structure with page-by-page conversion
-- Configurable DPI for image quality
+- Convert scanned PDFs to Word documents with high accuracy
+- Uses the official DeepSeek-OCR model from Hugging Face
+- Supports multiple resolution modes (512, 640, 1024, 1280)
+- GPU acceleration with CUDA support (CPU fallback available)
+- Markdown-formatted output for better document structure
 - Simple command-line interface
 
 ## Prerequisites
 
-- Python 3.7+
-- DeepSeek API key ([Get one here](https://platform.deepseek.com/))
+- Python 3.8+
+- CUDA 11.8+ (recommended for GPU acceleration, optional)
+- PyTorch 2.6.0+
 - poppler-utils (for PDF to image conversion)
 
 ### Installing poppler-utils
@@ -33,22 +35,38 @@ Download from [poppler for Windows](https://github.com/oschwartz10612/poppler-wi
 
 ## Installation
 
-1. Clone this repository:
+### 1. Clone this repository:
 ```bash
 git clone <repository-url>
 cd ocr
 ```
 
-2. Install Python dependencies:
+### 2. Install PyTorch with CUDA support (for GPU):
+```bash
+# For CUDA 11.8
+pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cu118
+
+# For CUDA 12.1
+pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cu121
+
+# For CPU only
+pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cpu
+```
+
+### 3. Install other dependencies:
+```bash
+pip install transformers pdf2image python-docx Pillow accelerate
+
+# Install Flash Attention for better performance (GPU only)
+pip install flash-attn==2.7.3 --no-build-isolation
+```
+
+Or install all at once:
 ```bash
 pip install -r requirements.txt
 ```
 
-3. Set up your DeepSeek API key:
-```bash
-cp .env.example .env
-# Edit .env and add your DEEPSEEK_API_KEY
-```
+**Note:** Flash Attention installation requires a CUDA-compatible GPU and may take several minutes.
 
 ## Usage
 
@@ -56,35 +74,36 @@ cp .env.example .env
 
 Convert a PDF file to Word document:
 ```bash
-python pdf_to_word.py input.pdf
+python pdf_to_word.py document.pdf
 ```
 
-This will create `input.docx` in the same directory.
+This will create `document.docx` in the same directory.
 
-### Specify Output File
+### Advanced Options
 
+**Specify output file:**
 ```bash
 python pdf_to_word.py input.pdf -o output.docx
 ```
 
-### Adjust Image Quality
-
-Use higher DPI for better quality (slower processing):
+**High quality conversion (higher resolution):**
 ```bash
-python pdf_to_word.py input.pdf --dpi 400
+python pdf_to_word.py document.pdf --base-size 1280 --dpi 400
 ```
 
-### Provide API Key via Command Line
-
+**Use CPU instead of GPU:**
 ```bash
-python pdf_to_word.py input.pdf --api-key your_api_key_here
+python pdf_to_word.py document.pdf --device cpu
+```
+
+**Use different model:**
+```bash
+python pdf_to_word.py document.pdf --model deepseek-ai/DeepSeek-OCR
 ```
 
 ## Command Line Options
 
 ```
-usage: pdf_to_word.py [-h] [-o OUTPUT] [--dpi DPI] [--api-key API_KEY] pdf_file
-
 positional arguments:
   pdf_file              Path to the input PDF file
 
@@ -93,25 +112,44 @@ optional arguments:
   -o OUTPUT, --output OUTPUT
                         Path to the output Word document
   --dpi DPI             DPI for PDF to image conversion (default: 300)
-  --api-key API_KEY     DeepSeek API key (overrides environment variable)
+  --base-size {512,640,1024,1280}
+                        Base resolution for OCR processing (default: 1024)
+  --device {cuda,cpu}   Device to run model on (default: cuda if available)
+  --model MODEL         DeepSeek-OCR model name (default: deepseek-ai/DeepSeek-OCR)
 ```
+
+## Resolution Modes
+
+The `--base-size` parameter controls the OCR processing resolution:
+
+- **512** - Tiny (512×512) - Fastest, lower accuracy
+- **640** - Small (640×640) - Good balance
+- **1024** - Base (1024×1024) - Default, recommended
+- **1280** - Large (1280×1280) - Highest accuracy, slower
+
+Higher resolutions provide better OCR accuracy but require more memory and processing time.
 
 ## How It Works
 
 1. **PDF to Images**: Converts each PDF page to a high-resolution image using `pdf2image`
-2. **OCR Processing**: Sends each image to DeepSeek's vision model for text extraction
+2. **OCR Processing**: Uses DeepSeek-OCR model with transformers to extract text in markdown format
 3. **Word Generation**: Creates a formatted Word document with extracted text using `python-docx`
 
-## Example
+## Example Usage in Python
 
 ```python
 from pdf_to_word import PDFToWordConverter
 
-# Initialize converter
-converter = PDFToWordConverter(api_key="your_api_key")
+# Initialize converter (GPU)
+converter = PDFToWordConverter(device="cuda")
 
-# Convert PDF to Word
-converter.convert("scanned_document.pdf", "output.docx", dpi=300)
+# Convert PDF to Word with custom settings
+converter.convert(
+    pdf_path="scanned_document.pdf",
+    output_path="output.docx",
+    dpi=300,
+    base_size=1024
+)
 ```
 
 ## Project Structure
@@ -120,26 +158,56 @@ converter.convert("scanned_document.pdf", "output.docx", dpi=300)
 ocr/
 ├── pdf_to_word.py      # Main conversion script
 ├── requirements.txt    # Python dependencies
-├── .env.example        # Example environment variables
+├── .gitignore          # Git ignore rules
 └── README.md          # This file
 ```
 
-## Limitations
+## Performance Notes
 
-- Processing time depends on the number of pages and API response time
-- OCR accuracy depends on image quality and text clarity
-- API costs apply based on DeepSeek's pricing
+- **First Run**: The model (~10-15GB) will be downloaded from Hugging Face on first use
+- **GPU Memory**: Requires ~16GB GPU memory for base resolution (1024)
+- **Processing Time**: ~5-10 seconds per page on GPU, longer on CPU
+- **CPU Mode**: Slower but works without GPU (recommended for small documents only)
 
 ## Troubleshooting
 
-**Error: "DeepSeek API key is required"**
-- Make sure you've set the `DEEPSEEK_API_KEY` in your `.env` file or pass it via `--api-key`
-
-**Error: "PDF file not found"**
-- Check that the PDF file path is correct
+**Error: "CUDA out of memory"**
+- Use a smaller `--base-size` (e.g., 640 or 512)
+- Use `--device cpu` to run on CPU
+- Process fewer pages at a time
 
 **Error: "poppler not found"**
 - Install poppler-utils (see Prerequisites section)
+
+**Slow performance:**
+- Ensure you're using GPU with `--device cuda`
+- Install Flash Attention for better performance
+- Use lower resolution `--base-size` if quality is acceptable
+
+**Model download fails:**
+- Check your internet connection
+- Ensure you have ~20GB free disk space
+- Try using a HuggingFace mirror if needed
+
+## System Requirements
+
+### Minimum (CPU mode):
+- Python 3.8+
+- 16GB RAM
+- 20GB free disk space
+
+### Recommended (GPU mode):
+- Python 3.8+
+- NVIDIA GPU with 16GB+ VRAM
+- 32GB RAM
+- 30GB free disk space
+- CUDA 11.8+
+
+## References
+
+- [DeepSeek-OCR GitHub Repository](https://github.com/deepseek-ai/DeepSeek-OCR)
+- [DeepSeek-OCR Model on Hugging Face](https://huggingface.co/deepseek-ai/DeepSeek-OCR)
+- Paper: Wei, Haoran, et al. "DeepSeek-OCR: Contexts Optical Compression." arXiv preprint arXiv:2510.18234 (2025)
 
 ## License
 
