@@ -1,0 +1,121 @@
+# Default configuration for Transformer training
+
+# Experiment settings
+experiment_name: "transformer_training"
+seed: 42
+
+# Model configuration
+model:
+  d_model: 512
+  nhead: 8
+  num_encoder_layers: 6
+  num_decoder_layers: 6
+  dim_feedforward: 2048
+  dropout: 0.1
+  activation: "relu"  # relu or gelu
+  max_seq_length: 512
+  vocab_size: 32000  # Will be updated based on actual vocabulary
+  pad_token_id: 0
+  bos_token_id: 1
+  eos_token_id: 2
+  use_positional_encoding: true
+  positional_encoding_type: "sinusoidal"  # sinusoidal or learned
+
+# Training configuration
+training:
+  # Basic settings
+  batch_size: 32
+  num_epochs: 100
+  learning_rate: 0.0001
+  weight_decay: 0.01
+
+  # Gradient settings
+  gradient_accumulation_steps: 1
+  max_grad_norm: 1.0
+
+  # Warmup and scheduling
+  warmup_steps: 4000
+  warmup_ratio: 0.1
+
+  # Label smoothing
+  label_smoothing: 0.1
+
+  # Device and precision
+  device: "cuda"  # cuda or cpu
+  mixed_precision: true
+  compile_model: false
+
+  # Optimizer
+  optimizer: "adamw"  # adamw, adam, sgd
+  adam_beta1: 0.9
+  adam_beta2: 0.98
+  adam_epsilon: 1e-9
+
+  # Scheduler
+  scheduler: "cosine"  # cosine, linear, constant, plateau, noam
+
+  # EMA
+  use_ema: false
+  ema_decay: 0.9999
+
+  # Early stopping
+  early_stopping: true
+  early_stopping_patience: 10
+  early_stopping_metric: "val_loss"
+  early_stopping_mode: "min"
+
+# Data configuration
+data:
+  train_data: "data/train.jsonl"
+  val_data: "data/val.jsonl"
+  test_data: null
+
+  # Data processing
+  max_seq_length: 512
+  num_workers: 4
+  pin_memory: true
+  prefetch_factor: 2
+
+  # Tokenization
+  tokenizer_type: "word"  # word or char
+  vocab_file: null
+  build_vocab: true
+  min_freq: 2
+
+  # Data augmentation
+  use_augmentation: false
+  augmentation_prob: 0.1
+
+# Logging configuration
+logging:
+  log_dir: "logs"
+  log_level: "INFO"
+  log_interval: 100
+
+  # TensorBoard
+  use_tensorboard: true
+  tensorboard_dir: "runs/transformer"
+
+  # Weights & Biases
+  use_wandb: false
+  wandb_project: "transformer-training"
+  wandb_entity: null
+  wandb_run_name: null
+
+  # Checkpointing
+  checkpoint_dir: "checkpoints"
+  save_interval: 1000
+  save_total_limit: 5
+  save_best_only: false
+  metric_for_best: "val_loss"
+  mode_for_best: "min"
+
+# Distributed training configuration
+distributed:
+  enabled: false
+  backend: "nccl"  # nccl, gloo, mpi
+  init_method: "env://"
+  world_size: 1
+  rank: 0
+  local_rank: 0
+  find_unused_parameters: false
